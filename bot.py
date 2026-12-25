@@ -101,6 +101,12 @@ class Bot:
             except Exception:  # noqa: BLE001
                 pass
 
+    # ==================== الجدولة ====================
+    def tick(self) -> str:
+        """بتتنادى من برّه (cron) عشان تنزّل رسايل الحلقات في مواعيدها."""
+        import group_mode
+        return group_mode.tick(self)
+
     # ==================== الأدوار ====================
     def role(self, telegram_id: int):
         staff = self.db.staff(telegram_id)
@@ -113,6 +119,9 @@ class Bot:
 
     # ==================== الرسائل ====================
     def on_message(self, msg: dict) -> None:
+        if (msg.get("chat") or {}).get("type") in ("group", "supergroup"):
+            import group_mode
+            return group_mode.on_group_message(self, msg)
         chat_id = msg["chat"]["id"]
         tid = msg.get("from", {}).get("id") or chat_id
         text = (msg.get("text") or "").strip()
@@ -192,6 +201,7 @@ class Bot:
         return kb([
             [btn("👩‍🎓 الطالبات", "m:students"), btn("📚 الحلقات", "m:circles")],
             [btn("🧑‍🏫 المعلمات", "m:teachers"), btn("📊 التقارير", "m:reports")],
+            [btn("📣 رسايل الجروب", "me:menu"), btn("📅 مواعيد الحلقات", "me:list")],
             [btn("ℹ️ معلومات البوت", "m:info")],
         ])
 
@@ -275,6 +285,9 @@ class Bot:
         chat_id = (msg.get("chat") or {}).get("id")
         mid = msg.get("message_id")
         data = cq.get("data") or ""
+        if data.startswith(("g:", "me:")):
+            import group_mode
+            return group_mode.on_group_callback(self, cq)
         try:
             self.api.answer_callback_query(cq["id"])
         except TelegramError:
@@ -438,6 +451,9 @@ class Bot:
             self.db.clear_session(tid)
             return False
         state = session.get("state")
+        if state in ("meeting_time", "meeting_surah"):
+            import group_mode
+            return group_mode.on_private_text(self, chat_id, tid, session, text)
         try:
             payload = json.loads(session.get("payload") or "{}")
         except Exception:
@@ -624,6 +640,7 @@ class Bot:
             return kb([[btn("⬅️ رجوع", "st:list")]])
         toggle_text = "▶️ تفعيل" if not int(s["active"]) else "⏸ إيقاف"
         return kb([[btn(toggle_text, f"st:toggle:{student_id}"), btn("🔓 إعادة ربط", f"st:unlink:{student_id}")],
+                   [btn("🔗 اربطي حسابي بيها", f"me:link:{student_id}")],
                    [btn("⬅️ الطالبات", "m:students")]])
 
     def report_today(self, circle_id) -> str:
