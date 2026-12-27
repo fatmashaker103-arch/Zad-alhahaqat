@@ -1,0 +1,10 @@
+name: zad-tick
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS -m 40 "https://zad-alhahaqat.vercel.app/api?tick=1&key=${{ secrets.ZAD_TICK_KEY }}"
