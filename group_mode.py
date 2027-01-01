@@ -57,7 +57,6 @@ SCHEMA = [
 
 _ready = set()
 
-
 def ensure(bot):
     """إنشاء جدول المواعيد مرة واحدة لكل نسخة شغالة."""
     key = id(bot.db)
@@ -67,7 +66,6 @@ def ensure(bot):
         for stmt in SCHEMA:
             c.run(stmt)
     _ready.add(key)
-
 
 # ==================== أدوات صغيرة ====================
 def chunks(text, size=MAX_TEXT):
@@ -81,17 +79,14 @@ def chunks(text, size=MAX_TEXT):
     if text:
         yield text
 
-
 def _answer(bot, cq, text=None):
     try:
         bot.api.answer_callback_query(cq["id"], text)
     except TelegramError:
         pass
 
-
 def _is_admin(bot, tid):
     return int(tid) in [int(x) for x in bot.admin_ids]
-
 
 def parse_time(text):
     """يقبل 6:30 م / 18:30 / ٦:٣٠ م / 6:30pm ويرجّع HH:MM."""
@@ -119,7 +114,6 @@ def parse_time(text):
         return None
     return "%02d:%02d" % (h, m)
 
-
 def fmt_time(hhmm):
     try:
         h, m = [int(x) for x in (hhmm or "").split(":")[:2]]
@@ -129,7 +123,6 @@ def fmt_time(hhmm):
     h12 = h % 12 or 12
     return "%s:%s %s" % (ar.num(h12), ar.num("%02d" % m), suffix)
 
-
 def parse_days(csv):
     out = []
     for part in (csv or "").split(","):
@@ -137,7 +130,6 @@ def parse_days(csv):
         if part.isdigit() and 0 <= int(part) <= 6:
             out.append(int(part))
     return sorted(set(out))
-
 
 def fmt_days(days):
     """أيام الأسبوع بترتيب الحلقة: من السبت."""
@@ -148,13 +140,11 @@ def fmt_days(days):
     ordered = sorted(days, key=lambda d: (d - 5) % 7)
     return " و".join(ar.WEEKDAYS[d] for d in ordered)
 
-
 # ==================== المواعيد ====================
 def meeting(bot, circle_id):
     ensure(bot)
     with bot.db.connect() as c:
         return c.one("SELECT * FROM meetings WHERE circle_id=?", (circle_id,))
-
 
 def save_meeting(bot, circle_id, weekdays=None, time_hhmm=None, surah=None, lead_minutes=None):
     ensure(bot)
@@ -177,7 +167,6 @@ def save_meeting(bot, circle_id, weekdays=None, time_hhmm=None, surah=None, lead
         )
     return meeting(bot, circle_id)
 
-
 def meeting_label(bot, circle_id):
     m = meeting(bot, circle_id) or {}
     parts = []
@@ -190,7 +179,6 @@ def meeting_label(bot, circle_id):
         parts.append("📖 " + m["surah"])
     return " — ".join(parts) if parts else "من غير موعد"
 
-
 # ==================== الجروب ====================
 def group_id(bot):
     value = bot.db.setting("group_chat_id", "")
@@ -199,11 +187,9 @@ def group_id(bot):
     except Exception:  # noqa: BLE001
         return None
 
-
 def bind(bot, chat_id, title=""):
     bot.db.set_setting("group_chat_id", str(chat_id))
     bot.db.set_setting("group_title", title or "")
-
 
 # ==================== أعضاء الجروب ====================
 IN_CHAT = ("creator", "administrator", "member", "restricted")
@@ -216,16 +202,13 @@ ON CONFLICT(chat_id, user_id) DO UPDATE SET
 name=?, username=?, last_seen=?,
 status=CASE WHEN ?<>'' THEN ? ELSE status END"""
 
-
 def _name_of(user):
     parts = [(user.get("first_name") or "").strip(), (user.get("last_name") or "").strip()]
     return " ".join(p for p in parts if p)[:80]
 
-
 def _username_of(user):
     value = (user.get("username") or "").strip()
     return ("@" + value) if value else ""
-
 
 def upsert_members(bot, chat_id, items):
     """تسجيل مجموعة أعضاء في اتصال واحد (أسرع على قاعدة البيانات)."""
@@ -243,16 +226,13 @@ def upsert_members(bot, chat_id, items):
     except Exception:  # noqa: BLE001
         log.exception("تعذر تسجيل أعضاء الجروب")
 
-
 def upsert_member(bot, chat_id, user, status=""):
     upsert_members(bot, chat_id, [(user, status)])
-
 
 def member_rows(bot, chat_id):
     ensure(bot)
     with bot.db.connect() as c:
         return c.q("SELECT * FROM group_members WHERE chat_id=? ORDER BY name", (chat_id,))
-
 
 def bot_self_id(bot):
     cached = bot.db.setting("bot_id", "")
@@ -267,13 +247,11 @@ def bot_self_id(bot):
         return int(me["id"])
     return 0
 
-
 def chat_member_count(bot, chat_id):
     try:
         return int(bot.api.call("getChatMemberCount", chat_id=chat_id))
     except (TelegramError, TypeError, ValueError):
         return None
-
 
 def fetch_status(bot, chat_id, user_id):
     """حالة العضو من تليجرام. يرجّع (status, user). فاضي معناها مش معروف."""
@@ -286,7 +264,6 @@ def fetch_status(bot, chat_id, user_id):
     if status == "restricted" and not info.get("is_member"):
         status = "left"
     return status, (info.get("user") or {"id": user_id})
-
 
 def on_chat_member(bot, payload):
     """تحديثات chat_member و my_chat_member."""
@@ -305,7 +282,6 @@ def on_chat_member(bot, payload):
         return
     upsert_member(bot, chat_id, user, status)
 
-
 def _line(rows, limit=25):
     names = []
     for r in rows[:limit]:
@@ -317,7 +293,6 @@ def _line(rows, limit=25):
     if len(rows) > limit:
         out += " و%s غيرهم" % ar.num(len(rows) - limit)
     return out
-
 
 def members_screen(bot, chat_id, mid, refresh=False):
     """شاشة «مين في الجروب» في الخاص."""
@@ -393,7 +368,6 @@ def members_screen(bot, chat_id, mid, refresh=False):
     rows = [[btn("🔄 تحديث", "me:members:refresh")], [btn("⬅️ رجوع", "me:menu")]]
     return bot.show(chat_id, mid, "\n".join(lines), kb(rows))
 
-
 def day_rows(bot, circle_id, day):
     """الطالبات النشطات في الحلقة + حالتهم في يوم معيّن."""
     with bot.db.connect() as c:
@@ -413,18 +387,34 @@ def day_rows(bot, circle_id, day):
             (K_SARD, K_PRESENT, K_READ, K_ABSENT, K_TURN, K_TURN, day, circle_id),
         )
 
+# ==================== شكل الرسايل ====================
+NAME_EMOJI = ("🌿", "🌸", "🌼", "🌷", "🌙", "⭐", "🍃", "💎", "🕊️", "✨")
+
+def cbtn(text, data, style=None):
+    """زرار ملوّن: success أخضر · danger أحمر · primary أزرق."""
+    button = btn(text, data)
+    if style:
+        button["style"] = style
+    return button
+
+def _name_emoji(name):
+    """إيموجي ثابت لكل طالبة، مش بيتغير من يوم ليوم."""
+    total = sum(ord(ch) for ch in (name or ""))
+    return NAME_EMOJI[total % len(NAME_EMOJI)]
+
+def _student_line(name, mark):
+    return "%s %s %s" % (mark, _name_emoji(name), name)
 
 def _head(circle, m, day):
-    lines = ["📅 %s" % ar.pretty_date(day)]
-    parts = []
+    parts = [ar.pretty_date(day)]
     if m.get("time_hhmm"):
-        parts.append("⏰ " + fmt_time(m["time_hhmm"]))
+        parts.append(fmt_time(m["time_hhmm"]))
     if m.get("surah"):
-        parts.append("📖 " + m["surah"])
-    if parts:
-        lines.append(" · ".join(parts))
-    return lines
+        parts.append(m["surah"])
+    return ["📅 " + " · ".join(parts)]
 
+def _circle_head(circle_name):
+    return "━━━ حلقة %s ━━━" % circle_name
 
 def roster_text(bot, circle, day):
     rows = day_rows(bot, circle["id"], day)
@@ -432,26 +422,25 @@ def roster_text(bot, circle, day):
     done = [r for r in rows if int(r["sard"] or 0)]
     lines = ["📋 كشف حلقة %s" % circle["name"]]
     lines.extend(_head(circle, m, day))
-    lines.append("━━━━━━━━━━━━━━")
+    lines.append("")
     if not rows:
         lines.append("مفيش طالبات مسجلين في الحلقة دي لسه.")
+        return "\n".join(lines)
     unlinked = 0
-    for i, r in enumerate(rows, 1):
+    for r in rows:
         if int(r["sard"] or 0):
             mark = "✅"
         elif r["telegram_id"]:
-            mark = "⏳"
+            mark = "▪️"
         else:
             mark = "⚠️"
             unlinked += 1
-        lines.append("%s. %s %s" % (ar.num(i), r["name"], mark))
-    if rows:
-        lines.append("━━━━━━━━━━━━━━")
-        lines.append("✅ تم السرد: %s من %s" % (ar.num(len(done)), ar.num(len(rows))))
-        if unlinked:
-            lines.append("⚠️ = لسه مش مربوطة بالبوت (محتاجة كود الربط)")
+        lines.append(_student_line(r["name"], mark))
+    lines.append("")
+    lines.append("🏆 أتقنت: %s من %s" % (ar.num(len(done)), ar.num(len(rows))))
+    if unlinked:
+        lines.append("⚠️ = محتاجة كود ربط")
     return "\n".join(lines)
-
 
 def pre_text(bot, circle, day, when=None):
     when = when or ar.now()
@@ -464,8 +453,7 @@ def pre_text(bot, circle, day, when=None):
                if not int(r["present"] or 0) and not int(r["read_ok"] or 0) and not int(r["absent"] or 0)]
     turns = sorted([r for r in rows if int(r["turn"] or 0)], key=lambda r: int(r["turn_id"] or 0))
 
-    lines = ["📝 حلقة %s" % circle["name"]]
-    lines.extend(_head(circle, m, day))
+    head = "📝 حلقة %s" % circle["name"]
     left = None
     if m.get("time_hhmm"):
         try:
@@ -476,12 +464,16 @@ def pre_text(bot, circle, day, when=None):
             left = None
     if left is not None and 0 < left <= 90:
         if 20 <= left <= 40:
-            lines.append("⏳ الحلقة بعد نص ساعة تقريبًا")
+            head += " · بعد نص ساعة تقريبًا"
         else:
-            lines.append("⏳ فاضل %s دقيقة" % ar.num(left))
-    lines.append("━━━━━━━━━━━━━━")
-    lines.append("👩‍🎓 الطالبات (%s):" % ar.num(len(rows)))
-    for i, r in enumerate(rows, 1):
+            head += " · فاضل %s دقيقة" % ar.num(left)
+    lines = [head]
+    lines.extend(_head(circle, m, day))
+    lines.append("")
+    if not rows:
+        lines.append("مفيش طالبات مسجلين في الحلقة دي لسه.")
+        return "\n".join(lines)
+    for r in rows:
         if int(r["read_ok"] or 0):
             mark = "🗣️"
         elif int(r["present"] or 0):
@@ -489,34 +481,29 @@ def pre_text(bot, circle, day, when=None):
         elif int(r["absent"] or 0):
             mark = "🚫"
         else:
-            mark = "⏳"
-        lines.append("%s. %s %s" % (ar.num(i), r["name"], mark))
-    if rows:
-        lines.append("✋ سجّلوا: %s · 🗣️ قرأوا: %s · 🚫 معتذرات: %s · ⏳ لسه: %s" % (
-            ar.num(len(present)), ar.num(len(read)), ar.num(len(absent)), ar.num(len(pending))))
-        lines.append("المفتاح: ✋ سجّل اسمي · 🗣️ قرأت · 🚫 معتذرة · ⏳ لسه")
+            mark = "▪️"
+        lines.append(_student_line(r["name"], mark))
     lines.append("")
-    lines.append("🎧 أدوار التسميع (الترتيب حسب اللي سجّل الأول)")
+    lines.append("✋ %s · 🗣️ %s · 🚫 %s · ▪️ %s" % (
+        ar.num(len(present)), ar.num(len(read)), ar.num(len(absent)), ar.num(len(pending))))
     if turns:
-        for i, r in enumerate(turns, 1):
-            lines.append("%s. %s" % (ar.num(i), r["name"]))
+        lines.append("🎧 الترتيب: " + " · ".join(
+            "%s. %s" % (ar.num(i), r["name"]) for i, r in enumerate(turns, 1)))
     else:
-        lines.append("مفيش حد سجّل لسه — أول ما تدوسي «عايزة أسمّع» اسمك يتحط في الدور.")
+        lines.append("🎧 الترتيب: لسه فاضي — دوسي «🎧 عايزة أسمّع»")
     return "\n".join(lines)
 
-
 def roster_kb(circle_id):
-    return kb([[btn("✅ تم السرد", "g:sard:%s" % circle_id)]])
-
+    return kb([[cbtn("✅ أتممت الورد", "g:sard:%s" % circle_id, "success")]])
 
 def pre_kb(circle_id):
     return kb([
-        [btn("✋ سجّل اسمي", "g:att:%s:p" % circle_id),
-         btn("🗣️ قرأت", "g:att:%s:r" % circle_id),
-         btn("🚫 معتذرة", "g:att:%s:a" % circle_id)],
-        [btn("🎧 عايزة أسمّع", "g:turn:%s" % circle_id), btn("↩️ إلغاء دوري", "g:unturn:%s" % circle_id)],
+        [cbtn("✋ سجّل اسمي", "g:att:%s:p" % circle_id, "success"),
+         cbtn("🗣️ قرأت", "g:att:%s:r" % circle_id, "primary")],
+        [cbtn("🚫 معتذرة", "g:att:%s:a" % circle_id, "danger"),
+         cbtn("🎧 عايزة أسمّع", "g:turn:%s" % circle_id, "primary")],
+        [btn("↩️ إلغاء دوري", "g:unturn:%s" % circle_id)],
     ])
-
 
 def post(bot, kind, circle_id, day=None, when=None):
     """تنزيل رسالة في الجروب (كشف أو رسالة ما قبل الحلقة)."""
@@ -541,18 +528,15 @@ def post(bot, kind, circle_id, day=None, when=None):
         bot.db.set_setting("msg:%s:%s:%s" % (day, circle_id, kind), str(first_mid))
     return ""
 
-
 def daily_time(bot):
     value = (bot.db.setting("daily_time", "") or "").strip()
     return value if parse_time(value) else DEFAULT_DAILY_TIME
 
-
 def daily_days(bot):
     return (bot.db.setting("daily_days", "") or "").strip() or DEFAULT_DAILY_DAYS
 
-
 def daily_roster_text(bot, day=None):
-    """كشف واحد: قايمة واحدة مرقّمة ورا بعضها، متجمّعة بحسب الحلقة."""
+    """كشف واحد: حلقة حلقة، وتحت كل حلقة أسماء طالباتها، سطر لكل واحدة."""
     day = day or ar.today_str()
     with bot.db.connect() as c:
         rows = c.q(
@@ -566,32 +550,28 @@ def daily_roster_text(bot, day=None):
             ORDER BY s.circle_id, s.name""",
             (K_SARD, day),
         )
-    lines = ["📋 كشف النهاردة", "📅 %s" % ar.pretty_date(day), "━━━━━━━━━━━━━━"]
-    done = 0
-    n = 0
-    current = "?"
-    for r in rows:
-        if r["circle_id"] != current:
-            if n:
-                lines.append("· · ·")
-            current = r["circle_id"]
-            lines.append("📚 %s" % (r["circle"] or "—"))
-        n += 1
-        mark = "✅" if int(r["sard"] or 0) else "⏳"
-        if int(r["sard"] or 0):
-            done += 1
-        lines.append("%s. %s %s" % (ar.num(n), r["name"], mark))
-    if not n:
+    lines = ["📋 كشف النهاردة · %s" % ar.pretty_date(day)]
+    if not rows:
+        lines.append("")
         lines.append("مفيش طالبات مسجلين لسه.")
-    else:
-        lines.append("━━━━━━━━━━━━━━")
-        lines.append("✅ تم السرد: %s من %s" % (ar.num(done), ar.num(n)))
+        return "\n".join(lines)
+    done_all = sum(1 for r in rows if int(r["sard"] or 0))
+    blocks = []
+    for r in rows:
+        if not blocks or blocks[-1][0] != r["circle_id"]:
+            blocks.append((r["circle_id"], r["circle"] or "—", []))
+        blocks[-1][2].append(r)
+    for _cid, cname, items in blocks:
+        lines.append("")
+        lines.append(_circle_head(cname))
+        for r in items:
+            lines.append(_student_line(r["name"], "✅" if int(r["sard"] or 0) else "▪️"))
+    lines.append("")
+    lines.append("🏆 أتقنت اليوم: %s من %s" % (ar.num(done_all), ar.num(len(rows))))
     return "\n".join(lines)
 
-
 def daily_kb():
-    return kb([[btn("✅ تم السرد", "g:daily")]])
-
+    return kb([[cbtn("✅ أتممت الورد", "g:daily", "success")]])
 
 def post_daily(bot, day=None, when=None):
     gid = group_id(bot)
@@ -608,13 +588,11 @@ def post_daily(bot, day=None, when=None):
         bot.db.set_setting("msg:%s:daily" % day, str(first_mid))
     return ""
 
-
 def week_bounds(today=None):
     """أسبوع الحلقة: من السبت للخميس."""
     today = today or ar.today()
     start = today - datetime.timedelta(days=(today.weekday() - 5) % 7)
     return start.isoformat(), (start + datetime.timedelta(days=5)).isoformat()
-
 
 def week_sard(bot, circle_id, start, end):
     """عدد أيام السرد لكل طالبة في المدى."""
@@ -629,11 +607,9 @@ def week_sard(bot, circle_id, start, end):
         )
     return {int(r["sid"]): int(r["days"]) for r in rows}
 
-
 def weekly_time(bot):
     value = (bot.db.setting("weekly_time", "") or "").strip()
     return value if parse_time(value) else DEFAULT_WEEKLY_TIME
-
 
 def week_elapsed(start, end, today=None):
     """عدد الأيام اللي فاتت من الأسبوع (لحد النهاردة) وآخر يوم محسوب."""
@@ -645,9 +621,12 @@ def week_elapsed(start, end, today=None):
         return 0, start_d.isoformat()
     return (last - start_d).days + 1, last.isoformat()
 
-
 def week_deprived(bot, start=None, end=None):
-    """الطالبات اللي غابوا ٣ أيام أو أكتر من أيام الأسبوع اللي فاتت."""
+    """المربوطات بالبوت اللي غابوا ٣ أيام أو أكتر في الأسبوع اللي فاتت.
+
+    اللي من غير telegram_id مستبعدات: أصلاً مش قادرين يسجلوا سرد،
+    فمينفعش يتحسبوا محرومات.
+    """
     if not start or not end:
         start, end = week_bounds()
     elapsed, last = week_elapsed(start, end)
@@ -659,7 +638,8 @@ def week_deprived(bot, start=None, end=None):
             (SELECT COUNT(DISTINCT r.day) FROM records r
              WHERE r.student_id=s.id AND r.kind=? AND r.day>=? AND r.day<=?) AS days
             FROM students s LEFT JOIN circles c ON c.id=s.circle_id
-            WHERE s.active=1 ORDER BY s.circle_id, s.name""",
+            WHERE s.active=1 AND s.telegram_id IS NOT NULL
+            ORDER BY s.circle_id, s.name""",
             (K_SARD, start, last),
         )
     out = []
@@ -675,7 +655,6 @@ def week_deprived(bot, start=None, end=None):
                     "days": days, "missed": missed, "elapsed": elapsed})
     return out
 
-
 def _days_word(n):
     n = int(n)
     if n == 1:
@@ -686,7 +665,6 @@ def _days_word(n):
         return "%s أيام" % ar.num(n)
     return "%s يوم" % ar.num(n)
 
-
 def deprived_text(bot, start=None, end=None):
     if not start or not end:
         start, end = week_bounds()
@@ -695,7 +673,7 @@ def deprived_text(bot, start=None, end=None):
     lines = ["🚫 محرومات من دخول حلقة الأسبوع",
              "الأسبوع: %s – %s · فات منه %s" % (
                  ar.short_date(start), ar.short_date(end), _days_word(elapsed)),
-             "اللي ما سجلتش سرد في ٣ أيام أو أكتر.",
+             "اللي ما سجلتش سرد في ٣ أيام أو أكتر (المربوطات بالبوت).",
              "━━━━━━━━━━━━━━"]
     if not rows:
         lines.append("مفيش حد محروم الأسبوع ده ✅")
@@ -711,14 +689,12 @@ def deprived_text(bot, start=None, end=None):
     lines.append("العدد: %s" % ar.num(len(rows)))
     return "\n".join(lines)
 
-
 def deprived_message(name, missed):
     return ("🌿 أهلاً %s\n\n"
             "إنتي ما سجلتيش «تم السرد» في %s أيام من الستة الأسبوع ده (السبت–الخميس).\n"
             "وحسب نظام الحلقة، اللي بتغيب ٣ أيام أو أكتر مش بتدخل حلقة الأسبوع.\n\n"
             "فالأسبوع ده مش هتقدري تدخلي الحلقة، وترجعي معانا الأسبوع الجاي إن شاء الله 🌱\n"
             "ابدئي من السبت، وربنا يوفقك." % (name, ar.num(missed)))
-
 
 # ==================== استقبال رسائل الجروب ====================
 def on_group_message(bot, msg):
@@ -765,7 +741,6 @@ def on_group_message(bot, msg):
         )
     return bot.send(chat_id, "البوت ده لحلقات «زاد الحلقات» — الإدارة تربطه من الخاص.")
 
-
 def _on_added(bot, chat_id, title, sender):
     if _is_admin(bot, sender):
         bind(bot, chat_id, title)
@@ -786,7 +761,6 @@ def _on_added(bot, chat_id, title, sender):
             )
         except TelegramError:
             pass
-
 
 # ==================== أزرار الجروب ====================
 def on_group_callback(bot, cq):
@@ -869,7 +843,6 @@ def on_group_callback(bot, cq):
 
     return _answer(bot, cq)
 
-
 def _student_for(bot, tid, circle_id):
     student = bot.db.student_by_telegram(tid)
     if not student:
@@ -877,7 +850,6 @@ def _student_for(bot, tid, circle_id):
     if int(student["circle_id"]) != int(circle_id):
         return None
     return student
-
 
 def _why_not(bot, tid, circle_id):
     any_student = bot.db.student_any_by_telegram(tid)
@@ -887,11 +859,9 @@ def _why_not(bot, tid, circle_id):
         return "حسابك موقوف. كلمي معلمتك."
     return "اسمك مش في الحلقة دي — كلمي معلمتك."
 
-
 def _drop(bot, student_id, kind, day):
     with bot.db.connect() as c:
         c.run("DELETE FROM records WHERE student_id=? AND kind=? AND day=?", (student_id, kind, day))
-
 
 def _edit(bot, chat_id, mid, text, markup):
     if not mid:
@@ -900,7 +870,6 @@ def _edit(bot, chat_id, mid, text, markup):
         bot.api.edit_message_text(chat_id, mid, text, markup)
     except TelegramError:
         log.info("تعذر تعديل رسالة الجروب %s", mid)
-
 
 # ==================== الجدولة ====================
 def tick(bot):
@@ -986,7 +955,6 @@ def tick(bot):
                 bot.db.set_setting(key_ros, now.isoformat(timespec="seconds"))
                 done.append("الكشف: " + circle["name"])
     return "ok" + (" — " + "، ".join(done) if done else "")
-
 
 # ==================== الإدارة من الخاص ====================
 def _private_menu(bot, cq, tid, chat_id, mid, data):
@@ -1103,7 +1071,6 @@ def _private_menu(bot, cq, tid, chat_id, mid, data):
 
     return _answer(bot, cq)
 
-
 def show_menu(bot, chat_id, mid):
     gid = group_id(bot)
     title = bot.db.setting("group_title", "")
@@ -1133,7 +1100,6 @@ def show_menu(bot, chat_id, mid):
     ]
     return bot.show(chat_id, mid, "\n".join(lines), kb(rows))
 
-
 def show_schedule(bot, chat_id, mid):
     lines = ["📅 مواعيد الحلقات", "━━━━━━━━━━━━━━"]
     rows = []
@@ -1146,7 +1112,6 @@ def show_schedule(bot, chat_id, mid):
     lines.append("اختاري حلقة تعدّلي موعدها.")
     rows.append([btn("⬅️ رجوع", "me:menu")])
     return bot.show(chat_id, mid, "\n".join(lines), kb(rows))
-
 
 def circle_screen(bot, chat_id, mid, circle_id):
     circle = bot.db.circle(circle_id)
@@ -1167,7 +1132,6 @@ def circle_screen(bot, chat_id, mid, circle_id):
     rows.append([btn("⬅️ رجوع", "me:list")])
     return bot.show(chat_id, mid, "\n".join(lines), kb(rows))
 
-
 def _bind_help(bot):
     gid = group_id(bot)
     if gid:
@@ -1181,7 +1145,6 @@ def _bind_help(bot):
         "١) ضيفي البوت في جروب الحلقة (Add member).\n"
         "٢) هيبعتلك هنا زرار «اربطي الجروب ده» — دوسي عليه."
     )
-
 
 def on_private_text(bot, chat_id, tid, session, text):
     """خطوات كتابة الوقت والسورة (من الخاص)."""
@@ -1230,7 +1193,6 @@ def on_private_text(bot, chat_id, tid, session, text):
 
     bot.db.clear_session(tid)
     return False
-
 
 # ==================== التقارير ====================
 def report_text(bot, day=None):
